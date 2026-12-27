@@ -1,0 +1,1379 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#1e293b" />
+  <title>My Chord Book - 自分専用コード譜</title>
+  <link rel="manifest" href='data:application/manifest+json,{"name":"My Chord Book","short_name":"ChordBook","display":"standalone","background_color":"#0f172a","theme_color":"#1e293b"}' />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-text: #ffffff;
+      --chord: #dc2626;
+      --danger: #ef4444;
+      --bar-bg: rgba(255, 255, 255, 0.95);
+      --badge-bg: #dbeafe;
+      --badge-text: #1d4ed8;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --border: #334155;
+      --primary: #3b82f6;
+      --primary-text: #ffffff;
+      --chord: #fbbf24;
+      --danger: #f87171;
+      --bar-bg: rgba(30, 41, 59, 0.95);
+      --badge-bg: rgba(59, 130, 246, 0.22);
+      --badge-text: #93c5fd;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: 136px;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.08rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 0.88rem;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 12px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: opacity 0.15s, transform 0.05s;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    button.primary {
+      background: var(--primary);
+      color: var(--primary-text);
+      border-color: var(--primary);
+    }
+
+    button.danger {
+      background: transparent;
+      color: var(--danger);
+      border-color: var(--danger);
+    }
+
+    button.icon-btn {
+      padding: 6px 10px;
+      font-size: 0.84rem;
+    }
+
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 14px 16px;
+    }
+
+    .view {
+      display: none;
+    }
+
+    .view.active {
+      display: block;
+    }
+
+    /* Search & Grouping Controls */
+    .search-box {
+      width: 100%;
+      padding: 12px 14px;
+      font-size: 1rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      color: var(--text);
+      margin-bottom: 10px;
+    }
+
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: var(--surface-2);
+      padding: 4px;
+      border-radius: 10px;
+      margin-bottom: 10px;
+    }
+
+    .mode-tab {
+      background: transparent;
+      border: none;
+      padding: 7px 6px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      border-radius: 7px;
+    }
+
+    .mode-tab.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+
+    .filter-row {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+      scrollbar-width: none;
+    }
+
+    .filter-row::-webkit-scrollbar {
+      display: none;
+    }
+
+    .chip {
+      flex-shrink: 0;
+      padding: 5px 11px;
+      font-size: 0.78rem;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .chip.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-text);
+    }
+
+    /* Group Accordions */
+    .group-section {
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+      overflow: hidden;
+    }
+
+    .group-header {
+      width: 100%;
+      border: none;
+      border-radius: 0;
+      background: var(--surface);
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-align: left;
+      font-size: 0.95rem;
+    }
+
+    .group-count {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      background: var(--surface-2);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .group-body {
+      padding: 0 10px 10px;
+      display: none;
+    }
+
+    .group-section.open .group-body {
+      display: block;
+    }
+
+    /* Song Cards */
+    .song-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 15px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+    }
+
+    .group-body .song-card:last-child,
+    .song-card:last-child {
+      margin-bottom: 0;
+    }
+
+    .song-card-title {
+      font-weight: 700;
+      font-size: 1.02rem;
+      margin-bottom: 2px;
+    }
+
+    .song-card-artist {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    .song-card-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .badge {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--badge-bg);
+      color: var(--badge-text);
+    }
+
+    .badge-muted {
+      background: var(--surface-2);
+      color: var(--text-muted);
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--text-muted);
+      padding: 40px 16px;
+    }
+
+    /* Play View */
+    .song-meta-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+
+    .song-meta-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .song-meta-artist {
+      font-size: 0.92rem;
+      color: var(--text-muted);
+    }
+
+    .song-meta-note {
+      font-size: 0.85rem;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      white-space: pre-wrap;
+    }
+
+    .chord-sheet {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 14px;
+      overflow-x: hidden;
+    }
+
+    .chord-sheet.size-sm { font-size: 14px; }
+    .chord-sheet.size-md { font-size: 17px; }
+    .chord-sheet.size-lg { font-size: 21px; }
+
+    .lyric-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      margin-bottom: 14px;
+      min-height: 1.5em;
+    }
+
+    .lyric-line.empty-line {
+      height: 16px;
+      margin-bottom: 8px;
+    }
+
+    .section-label {
+      width: 100%;
+      font-size: 0.8em;
+      font-weight: 700;
+      color: var(--text-muted);
+      background: var(--surface-2);
+      padding: 2px 8px;
+      border-radius: 4px;
+      margin-bottom: 6px;
+    }
+
+    .chunk {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: flex-start;
+      margin-right: 1px;
+    }
+
+    .chord {
+      font-weight: 800;
+      color: var(--chord);
+      font-size: 0.88em;
+      line-height: 1.2;
+      min-height: 1.2em;
+      padding-right: 6px;
+      white-space: nowrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .lyric {
+      line-height: 1.4;
+      white-space: pre-wrap;
+    }
+
+    /* Sticky Bottom Control Bar */
+    .control-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 30;
+      background: var(--bar-bg);
+      backdrop-filter: blur(8px);
+      border-top: 1px solid var(--border);
+      padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+      display: none;
+    }
+
+    .control-bar.active {
+      display: block;
+    }
+
+    .control-grid {
+      max-width: 720px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface-2);
+      padding: 4px 8px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+    }
+
+    .control-group button {
+      padding: 4px 10px;
+      background: var(--surface);
+    }
+
+    .scroll-btn-full {
+      grid-column: span 2;
+      display: flex;
+      gap: 8px;
+    }
+
+    .scroll-btn-full button.play-toggle {
+      flex: 2;
+      padding: 10px;
+      font-size: 0.95rem;
+    }
+
+    .speed-box {
+      flex: 3;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface-2);
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+    }
+
+    .speed-box button {
+      padding: 4px 10px;
+      background: var(--surface);
+    }
+
+    /* Edit View */
+    .form-row-2 {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 10px;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 1rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+    }
+
+    .form-group textarea#input-body {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      line-height: 1.6;
+      min-height: 240px;
+    }
+
+    .helper-toolbar {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 6px 0 10px;
+      margin-bottom: 4px;
+    }
+
+    .helper-toolbar button {
+      flex-shrink: 0;
+      padding: 6px 10px;
+      font-size: 0.85rem;
+      font-family: ui-monospace, monospace;
+    }
+
+    .hint-text {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .form-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .form-actions button {
+      flex: 1;
+      padding: 12px;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.active {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 500px;
+      padding: 18px;
+    }
+
+    .modal h2 {
+      margin: 0 0 8px;
+      font-size: 1.05rem;
+    }
+
+    .modal p {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin: 0 0 12px;
+    }
+
+    .modal textarea {
+      width: 100%;
+      height: 150px;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.8rem;
+      font-family: monospace;
+      margin-bottom: 12px;
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1 id="header-title">My Chord Book</h1>
+    <div class="header-actions" id="header-actions"></div>
+  </header>
+
+  <main class="container">
+    <!-- 1. Home / Song List View -->
+    <section id="view-list" class="view active">
+      <input type="search" id="search-input" class="search-box" placeholder="曲名・歌手名・メモで検索..." />
+
+      <div class="mode-tabs" role="tablist">
+        <button type="button" class="mode-tab active" data-mode="all">すべて</button>
+        <button type="button" class="mode-tab" data-mode="artist">歌手別</button>
+        <button type="button" class="mode-tab" data-mode="capo">カポ別</button>
+      </div>
+
+      <div id="filter-chips" class="filter-row"></div>
+      <div id="song-list"></div>
+    </section>
+
+    <!-- 2. Play / Chord Sheet View -->
+    <section id="view-play" class="view">
+      <div class="song-meta-box">
+        <div class="song-meta-top">
+          <div class="song-meta-artist" id="play-artist"></div>
+          <span class="badge" id="play-capo-badge"></span>
+        </div>
+        <div class="song-meta-note" id="play-memo"></div>
+      </div>
+      <div id="chord-sheet" class="chord-sheet size-md"></div>
+    </section>
+
+    <!-- 3. Add / Edit View -->
+    <section id="view-edit" class="view">
+      <div class="form-group">
+        <label for="input-title">曲名 *</label>
+        <input type="text" id="input-title" placeholder="例：マリーゴールド" />
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label for="input-artist">歌手・アーティスト名</label>
+          <input type="text" id="input-artist" placeholder="例：あいみょん" />
+        </div>
+        <div class="form-group">
+          <label for="input-capo">カポ位置</label>
+          <select id="input-capo">
+            <option value="0">Capo 0（なし）</option>
+            <option value="1">Capo 1</option>
+            <option value="2">Capo 2</option>
+            <option value="3">Capo 3</option>
+            <option value="4">Capo 4</option>
+            <option value="5">Capo 5</option>
+            <option value="6">Capo 6</option>
+            <option value="7">Capo 7</option>
+            <option value="other">その他/メモ参照</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="input-memo">メモ（ストローク・BPM・注意点など）</label>
+        <input type="text" id="input-memo" placeholder="例：8ビート / イントロはアルペジオ" />
+      </div>
+
+      <div class="form-group">
+        <label for="input-body">コード譜本文（[C]のように歌詞の前にコードを書く）</label>
+        <div class="helper-toolbar" id="chord-toolbar">
+          <button type="button" data-insert="[]">[ ]</button>
+          <button type="button" data-insert="[C]">C</button>
+          <button type="button" data-insert="[G]">G</button>
+          <button type="button" data-insert="[Am]">Am</button>
+          <button type="button" data-insert="[F]">F</button>
+          <button type="button" data-insert="[Em]">Em</button>
+          <button type="button" data-insert="[Dm]">Dm</button>
+          <button type="button" data-insert="[G/B]">G/B</button>
+          <button type="button" data-insert="[Fmaj7]">Fmaj7</button>
+        </div>
+        <textarea id="input-body" placeholder="# サビ&#10;[C]今日は[G]いい天気[Am]だね[F]"></textarea>
+        <div class="hint-text">`# セクション名` で見出し、`[コード]` で歌詞の真上にコードを表示します。</div>
+      </div>
+
+      <div class="form-actions">
+        <button type="button" id="btn-cancel-edit">キャンセル</button>
+        <button type="button" class="primary" id="btn-save-song">保存する</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Sticky Control Bar (Play View) -->
+  <div class="control-bar" id="control-bar">
+    <div class="control-grid">
+      <div class="control-group">
+        <span>キー</span>
+        <div>
+          <button type="button" id="btn-transpose-down">−1</button>
+          <strong id="transpose-label" style="margin:0 6px;">0</strong>
+          <button type="button" id="btn-transpose-up">+1</button>
+        </div>
+      </div>
+      <div class="control-group">
+        <span>文字</span>
+        <div>
+          <button type="button" id="btn-size-down">小</button>
+          <button type="button" id="btn-size-up">大</button>
+        </div>
+      </div>
+      <div class="scroll-btn-full">
+        <button type="button" class="primary play-toggle" id="btn-scroll-toggle">▶ 自動スクロール</button>
+        <div class="speed-box">
+          <button type="button" id="btn-speed-down">−</button>
+          <span>速度 <strong id="speed-label">3</strong></span>
+          <button type="button" id="btn-speed-up">+</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Backup Modal -->
+  <div class="modal-backdrop" id="backup-modal">
+    <div class="modal">
+      <h2>バックアップ＆復元</h2>
+      <p>全楽曲データをテキストでコピーして保存したり、貼り付けて復元したりできます。</p>
+      <textarea id="backup-textarea" placeholder="ここにバックアップJSONを貼り付け..."></textarea>
+      <div class="modal-actions">
+        <button type="button" id="btn-copy-backup">コピー</button>
+        <button type="button" class="primary" id="btn-restore-backup">貼り付けデータで復元</button>
+        <button type="button" id="btn-close-backup">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "my_chord_book_songs_v1";
+    const THEME_KEY = "my_chord_book_theme_v1";
+
+    const SAMPLE_SONGS = [
+      {
+        id: "sample-1",
+        title: "夕暮れの帰り道",
+        artist: "サンプル歌手A",
+        capo: "2",
+        memo: "8ビート / Aメロは静かに",
+        body: `# Aメロ\n[C]アスファルトの[G]影が[Am]伸びて[F]いく\n[C]イヤホン越し[G]の声が[Am]少し[F]遠い\n\n# サビ\n[F]まだ終[G]わらない[Em]今日を[Am]抱えて\n[F]君の[G]街へ[C]向かう[G/B]`
+      },
+      {
+        id: "sample-2",
+        title: "Midnight Walk",
+        artist: "サンプル歌手B",
+        capo: "0",
+        memo: "カポなし / アルペジオ主体",
+        body: `# Verse\n[Am]街灯が[Fmaj7]揺れる[Dm7]坂道で\n[E7]小さな[Am]約束を[G]思い出す\n\n# Chorus\n[Fmaj7]光の[G]先へ[Em7]歩こう[Am7]`
+      },
+      {
+        id: "sample-3",
+        title: "春風のメロディ",
+        artist: "サンプル歌手A",
+        capo: "4",
+        memo: "ストローク軽め",
+        body: `# サビ\n[G]窓を[D/F#]開けたら[Em]風が[C]吹いて\n[G]昨日の[D]涙も[C]乾いて[G]いく`
+      }
+    ];
+
+    let songs = [];
+    let currentView = "list";
+    let currentSongId = null;
+    let editingSongId = null;
+    let transposeSemitones = 0;
+    let fontSizeIndex = 1; // 0: sm, 1: md, 2: lg
+    const fontSizes = ["size-sm", "size-md", "size-lg"];
+
+    let listMode = "all"; // "all" | "artist" | "capo"
+    let activeFilter = "__ALL__";
+    let openGroups = new Set();
+
+    let isScrolling = false;
+    let scrollSpeed = 3; // 1..10
+    let scrollAccumulator = 0;
+    let rafId = null;
+    let wakeLock = null;
+
+    const NOTE_NAMES_SHARP = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+    const NOTE_NAMES_FLAT  = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+    const NOTE_TO_SEMITONE = {
+      "C": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3,
+      "E": 4, "Fb": 4, "E#": 5, "F": 5, "F#": 6, "Gb": 6,
+      "G": 7, "G#": 8, "Ab": 8, "A": 9, "A#": 10, "Bb": 10,
+      "B": 11, "Cb": 11, "B#": 0
+    };
+
+    function normalizeCapo(val) {
+      if (val === undefined || val === null || val === "") return "0";
+      return String(val);
+    }
+
+    function formatCapoLabel(capo) {
+      const c = normalizeCapo(capo);
+      if (c === "0") return "Capo 0（なし）";
+      if (c === "other") return "Capo その他";
+      return `Capo ${c}`;
+    }
+
+    function formatArtistLabel(artist) {
+      const trimmed = (artist || "").trim();
+      return trimmed || "歌手未設定";
+    }
+
+    function loadSongs() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          songs = structuredClone(SAMPLE_SONGS);
+          saveSongs();
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          songs = parsed.map(s => ({ ...s, capo: normalizeCapo(s.capo) }));
+        } else {
+          songs = structuredClone(SAMPLE_SONGS);
+        }
+      } catch {
+        songs = structuredClone(SAMPLE_SONGS);
+      }
+    }
+
+    function saveSongs() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(songs));
+    }
+
+    function initTheme() {
+      const saved = localStorage.getItem(THEME_KEY) || "dark";
+      document.documentElement.setAttribute("data-theme", saved);
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute("data-theme");
+      const next = current === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      localStorage.setItem(THEME_KEY, next);
+    }
+
+    function transposeNote(note, semitones) {
+      const base = NOTE_TO_SEMITONE[note];
+      if (base === undefined) return note;
+      const idx = ((base + semitones) % 12 + 12) % 12;
+      const useFlat = semitones < 0 && note.includes("b");
+      return useFlat ? NOTE_NAMES_FLAT[idx] : NOTE_NAMES_SHARP[idx];
+    }
+
+    function transposeChord(chordStr, semitones) {
+      if (!semitones) return chordStr;
+      return chordStr.split("/").map(part => {
+        const match = part.match(/^([A-G][#b]?)(.*)$/);
+        if (!match) return part;
+        return transposeNote(match[1], semitones) + match[2];
+      }).join("/");
+    }
+
+    function parseLineToChunks(line) {
+      const chunks = [];
+      const regex = /\[([^\]]+)\]/g;
+      let lastIndex = 0;
+      let currentChord = "";
+      let match;
+
+      while ((match = regex.exec(line)) !== null) {
+        if (match.index > lastIndex) {
+          const text = line.slice(lastIndex, match.index);
+          chunks.push({ chord: currentChord, lyric: text });
+          currentChord = "";
+        }
+        currentChord = match[1].trim();
+        lastIndex = regex.lastIndex;
+      }
+
+      if (lastIndex < line.length) {
+        chunks.push({ chord: currentChord, lyric: line.slice(lastIndex) });
+      } else if (currentChord) {
+        chunks.push({ chord: currentChord, lyric: "" });
+      }
+
+      return chunks;
+    }
+
+    function getFilteredSongs() {
+      const q = (document.getElementById("search-input").value || "").trim().toLowerCase();
+      return songs.filter(s => {
+        if (listMode === "artist" && activeFilter !== "__ALL__") {
+          if (formatArtistLabel(s.artist) !== activeFilter) return false;
+        }
+        if (listMode === "capo" && activeFilter !== "__ALL__") {
+          if (normalizeCapo(s.capo) !== activeFilter) return false;
+        }
+        if (!q) return true;
+        const hay = `${s.title} ${s.artist || ""} ${s.memo || ""} Capo ${normalizeCapo(s.capo)}`.toLowerCase();
+        return hay.includes(q);
+      });
+    }
+
+    function renderFilterChips() {
+      const chipsEl = document.getElementById("filter-chips");
+      if (listMode === "all") {
+        chipsEl.style.display = "none";
+        return;
+      }
+      chipsEl.style.display = "flex";
+
+      let values = [];
+      if (listMode === "artist") {
+        values = [...new Set(songs.map(s => formatArtistLabel(s.artist)))].sort((a, b) => a.localeCompare(b, "ja"));
+      } else {
+        const order = ["0", "1", "2", "3", "4", "5", "6", "7", "other"];
+        const present = new Set(songs.map(s => normalizeCapo(s.capo)));
+        values = order.filter(v => present.has(v));
+      }
+
+      const items = [
+        { key: "__ALL__", label: "すべて" },
+        ...values.map(v => ({
+          key: v,
+          label: listMode === "capo" ? formatCapoLabel(v) : v
+        }))
+      ];
+
+      if (!items.some(i => i.key === activeFilter)) {
+        activeFilter = "__ALL__";
+      }
+
+      chipsEl.innerHTML = "";
+      items.forEach(item => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `chip ${item.key === activeFilter ? "active" : ""}`;
+        btn.textContent = item.label;
+        btn.addEventListener("click", () => {
+          activeFilter = item.key;
+          renderFilterChips();
+          renderSongList();
+        });
+        chipsEl.appendChild(btn);
+      });
+    }
+
+    function createSongCard(song) {
+      const card = document.createElement("div");
+      card.className = "song-card";
+
+      const left = document.createElement("div");
+      const title = document.createElement("div");
+      title.className = "song-card-title";
+      title.textContent = song.title;
+
+      const artist = document.createElement("div");
+      artist.className = "song-card-artist";
+      artist.textContent = formatArtistLabel(song.artist);
+
+      const meta = document.createElement("div");
+      meta.className = "song-card-meta";
+
+      const capoBadge = document.createElement("span");
+      capoBadge.className = "badge";
+      capoBadge.textContent = formatCapoLabel(song.capo);
+      meta.appendChild(capoBadge);
+
+      if (song.memo) {
+        const memoBadge = document.createElement("span");
+        memoBadge.className = "badge badge-muted";
+        memoBadge.textContent = song.memo;
+        meta.appendChild(memoBadge);
+      }
+
+      left.append(title, artist, meta);
+
+      const arrow = document.createElement("span");
+      arrow.textContent = "›";
+      arrow.style.color = "var(--text-muted)";
+      arrow.style.fontSize = "1.4rem";
+
+      card.append(left, arrow);
+      card.addEventListener("click", () => openPlayView(song.id));
+      return card;
+    }
+
+    function renderSongList() {
+      const listEl = document.getElementById("song-list");
+      const filtered = getFilteredSongs();
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="empty-state">該当する曲がありません。<br>右上の「＋追加」から登録してください。</div>`;
+        return;
+      }
+
+      listEl.innerHTML = "";
+
+      if (listMode === "all") {
+        filtered.forEach(song => listEl.appendChild(createSongCard(song)));
+        return;
+      }
+
+      const groups = new Map();
+      filtered.forEach(song => {
+        const key = listMode === "artist"
+          ? formatArtistLabel(song.artist)
+          : normalizeCapo(song.capo);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(song);
+      });
+
+      const keys = [...groups.keys()].sort((a, b) => {
+        if (listMode === "capo") {
+          const order = ["0", "1", "2", "3", "4", "5", "6", "7", "other"];
+          return order.indexOf(a) - order.indexOf(b);
+        }
+        return a.localeCompare(b, "ja");
+      });
+
+      keys.forEach(key => {
+        const groupSongs = groups.get(key);
+        const groupId = `${listMode}:${key}`;
+        const section = document.createElement("div");
+        section.className = `group-section ${openGroups.has(groupId) || activeFilter !== "__ALL__" ? "open" : ""}`;
+
+        const header = document.createElement("button");
+        header.type = "button";
+        header.className = "group-header";
+        const label = listMode === "capo" ? formatCapoLabel(key) : key;
+        header.innerHTML = `<span>${label}</span><span class="group-count">${groupSongs.length}曲</span>`;
+
+        const body = document.createElement("div");
+        body.className = "group-body";
+        groupSongs.forEach(song => body.appendChild(createSongCard(song)));
+
+        header.addEventListener("click", () => {
+          section.classList.toggle("open");
+          if (section.classList.contains("open")) openGroups.add(groupId);
+          else openGroups.delete(groupId);
+        });
+
+        section.append(header, body);
+        listEl.appendChild(section);
+      });
+    }
+
+    function renderChordSheet() {
+      const song = songs.find(s => s.id === currentSongId);
+      if (!song) return;
+
+      document.getElementById("header-title").textContent = song.title;
+      document.getElementById("play-artist").textContent = formatArtistLabel(song.artist);
+      document.getElementById("play-capo-badge").textContent = formatCapoLabel(song.capo);
+
+      const memoEl = document.getElementById("play-memo");
+      memoEl.textContent = song.memo || "";
+      memoEl.style.display = song.memo ? "block" : "none";
+
+      const sheet = document.getElementById("chord-sheet");
+      sheet.className = `chord-sheet ${fontSizes[fontSizeIndex]}`;
+      sheet.innerHTML = "";
+
+      const lines = (song.body || "").split("\n");
+      lines.forEach(line => {
+        const trimmed = line.trim();
+        if (!trimmed) {
+          const empty = document.createElement("div");
+          empty.className = "lyric-line empty-line";
+          sheet.appendChild(empty);
+          return;
+        }
+        if (trimmed.startsWith("#")) {
+          const sec = document.createElement("div");
+          sec.className = "section-label";
+          sec.textContent = trimmed.replace(/^#+\s*/, "");
+          sheet.appendChild(sec);
+          return;
+        }
+
+        const row = document.createElement("div");
+        row.className = "lyric-line";
+        const chunks = parseLineToChunks(line);
+        chunks.forEach(ch => {
+          const chunkEl = document.createElement("span");
+          chunkEl.className = "chunk";
+
+          const chordEl = document.createElement("span");
+          chordEl.className = "chord";
+          chordEl.textContent = ch.chord ? transposeChord(ch.chord, transposeSemitones) : "";
+
+          const lyricEl = document.createElement("span");
+          lyricEl.className = "lyric";
+          lyricEl.textContent = ch.lyric;
+
+          chunkEl.append(chordEl, lyricEl);
+          row.appendChild(chunkEl);
+        });
+        sheet.appendChild(row);
+      });
+
+      const tLabel = document.getElementById("transpose-label");
+      tLabel.textContent = transposeSemitones > 0 ? `+${transposeSemitones}` : `${transposeSemitones}`;
+    }
+
+    function renderHeaderActions() {
+      const actions = document.getElementById("header-actions");
+      actions.innerHTML = "";
+
+      if (currentView === "list") {
+        const themeBtn = document.createElement("button");
+        themeBtn.className = "icon-btn";
+        themeBtn.textContent = document.documentElement.getAttribute("data-theme") === "dark" ? "☀" : "🌙";
+        themeBtn.title = "テーマ切替";
+        themeBtn.onclick = () => { toggleTheme(); renderHeaderActions(); };
+
+        const backupBtn = document.createElement("button");
+        backupBtn.className = "icon-btn";
+        backupBtn.textContent = "保存/復元";
+        backupBtn.onclick = openBackupModal;
+
+        const addBtn = document.createElement("button");
+        addBtn.className = "primary icon-btn";
+        addBtn.textContent = "+ 追加";
+        addBtn.onclick = () => openEditView(null);
+
+        actions.append(themeBtn, backupBtn, addBtn);
+      } else if (currentView === "play") {
+        const backBtn = document.createElement("button");
+        backBtn.className = "icon-btn";
+        backBtn.textContent = "← 一覧";
+        backBtn.onclick = () => switchView("list");
+
+        const editBtn = document.createElement("button");
+        editBtn.className = "icon-btn";
+        editBtn.textContent = "編集";
+        editBtn.onclick = () => openEditView(currentSongId);
+
+        const delBtn = document.createElement("button");
+        delBtn.className = "danger icon-btn";
+        delBtn.textContent = "削除";
+        delBtn.onclick = deleteCurrentSong;
+
+        actions.append(backBtn, editBtn, delBtn);
+      } else if (currentView === "edit") {
+        const backBtn = document.createElement("button");
+        backBtn.className = "icon-btn";
+        backBtn.textContent = "戻る";
+        backBtn.onclick = () => switchView(editingSongId ? "play" : "list");
+        actions.appendChild(backBtn);
+      }
+    }
+
+    function switchView(viewName) {
+      stopAutoScroll();
+      releaseWakeLock();
+
+      currentView = viewName;
+      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+      document.getElementById(`view-${viewName}`).classList.add("active");
+
+      const bar = document.getElementById("control-bar");
+      bar.classList.toggle("active", viewName === "play");
+
+      if (viewName === "list") {
+        document.getElementById("header-title").textContent = "My Chord Book";
+        renderFilterChips();
+        renderSongList();
+      } else if (viewName === "play") {
+        renderChordSheet();
+        requestWakeLock();
+      }
+      renderHeaderActions();
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+
+    function openPlayView(songId) {
+      currentSongId = songId;
+      transposeSemitones = 0;
+      switchView("play");
+    }
+
+    function openEditView(songId) {
+      editingSongId = songId;
+      const song = songId ? songs.find(s => s.id === songId) : null;
+      document.getElementById("header-title").textContent = song ? "曲を編集" : "新規曲を追加";
+      document.getElementById("input-title").value = song ? song.title : "";
+      document.getElementById("input-artist").value = song ? (song.artist || "") : "";
+      document.getElementById("input-capo").value = song ? normalizeCapo(song.capo) : "0";
+      document.getElementById("input-memo").value = song ? (song.memo || "") : "";
+      document.getElementById("input-body").value = song ? (song.body || "") : "";
+      switchView("edit");
+    }
+
+    function saveSongFromForm() {
+      const title = document.getElementById("input-title").value.trim();
+      if (!title) {
+        alert("曲名を入力してください。");
+        return;
+      }
+      const artist = document.getElementById("input-artist").value.trim();
+      const capo = normalizeCapo(document.getElementById("input-capo").value);
+      const memo = document.getElementById("input-memo").value.trim();
+      const body = document.getElementById("input-body").value;
+
+      if (editingSongId) {
+        const idx = songs.findIndex(s => s.id === editingSongId);
+        if (idx !== -1) {
+          songs[idx] = { ...songs[idx], title, artist, capo, memo, body };
+        }
+        currentSongId = editingSongId;
+        saveSongs();
+        switchView("play");
+      } else {
+        const newSong = {
+          id: "song-" + Date.now(),
+          title,
+          artist,
+          capo,
+          memo,
+          body
+        };
+        songs.unshift(newSong);
+        currentSongId = newSong.id;
+        saveSongs();
+        switchView("play");
+      }
+    }
+
+    function deleteCurrentSong() {
+      const song = songs.find(s => s.id === currentSongId);
+      if (!song) return;
+      if (!confirm(`「${song.title}」を削除しますか？`)) return;
+      songs = songs.filter(s => s.id !== currentSongId);
+      saveSongs();
+      currentSongId = null;
+      switchView("list");
+    }
+
+    function startAutoScroll() {
+      if (isScrolling) return;
+      isScrolling = true;
+      document.getElementById("btn-scroll-toggle").textContent = "❚❚ 停止";
+      const step = () => {
+        if (!isScrolling) return;
+        scrollAccumulator += scrollSpeed * 0.14;
+        if (scrollAccumulator >= 1) {
+          const px = Math.floor(scrollAccumulator);
+          window.scrollBy(0, px);
+          scrollAccumulator -= px;
+        }
+        rafId = requestAnimationFrame(step);
+      };
+      rafId = requestAnimationFrame(step);
+    }
+
+    function stopAutoScroll() {
+      isScrolling = false;
+      scrollAccumulator = 0;
+      if (rafId) cancelAnimationFrame(rafId);
+      const btn = document.getElementById("btn-scroll-toggle");
+      if (btn) btn.textContent = "▶ 自動スクロール";
+    }
+
+    async function requestWakeLock() {
+      try {
+        if ("wakeLock" in navigator) {
+          wakeLock = await navigator.wakeLock.request("screen");
+        }
+      } catch {}
+    }
+
+    function releaseWakeLock() {
+      if (wakeLock) {
+        wakeLock.release().catch(() => {});
+        wakeLock = null;
+      }
+    }
+
+    function openBackupModal() {
+      document.getElementById("backup-textarea").value = JSON.stringify(songs, null, 2);
+      document.getElementById("backup-modal").classList.add("active");
+    }
+
+    function closeBackupModal() {
+      document.getElementById("backup-modal").classList.remove("active");
+    }
+
+    document.getElementById("search-input").addEventListener("input", renderSongList);
+
+    document.querySelectorAll(".mode-tab").forEach(tab => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".mode-tab").forEach(t => t.classList.remove("active"));
+        tab.classList.add("active");
+        listMode = tab.dataset.mode;
+        activeFilter = "__ALL__";
+        renderFilterChips();
+        renderSongList();
+      });
+    });
+
+    document.getElementById("btn-cancel-edit").addEventListener("click", () => {
+      switchView(editingSongId ? "play" : "list");
+    });
+    document.getElementById("btn-save-song").addEventListener("click", saveSongFromForm);
+
+    document.getElementById("chord-toolbar").addEventListener("click", e => {
+      const btn = e.target.closest("button[data-insert]");
+      if (!btn) return;
+      const ta = document.getElementById("input-body");
+      const token = btn.dataset.insert;
+      const start = ta.selectionStart ?? ta.value.length;
+      const end = ta.selectionEnd ?? ta.value.length;
+      ta.value = ta.value.slice(0, start) + token + ta.value.slice(end);
+      const cursor = token === "[]" ? start + 1 : start + token.length;
+      ta.focus();
+      ta.setSelectionRange(cursor, cursor);
+    });
+
+    document.getElementById("btn-transpose-down").addEventListener("click", () => {
+      transposeSemitones = (transposeSemitones - 1 + 12) % 12;
+      if (transposeSemitones > 6) transposeSemitones -= 12;
+      renderChordSheet();
+    });
+    document.getElementById("btn-transpose-up").addEventListener("click", () => {
+      transposeSemitones = (transposeSemitones + 1) % 12;
+      if (transposeSemitones > 6) transposeSemitones -= 12;
+      renderChordSheet();
+    });
+
+    document.getElementById("btn-size-down").addEventListener("click", () => {
+      fontSizeIndex = Math.max(0, fontSizeIndex - 1);
+      renderChordSheet();
+    });
+    document.getElementById("btn-size-up").addEventListener("click", () => {
+      fontSizeIndex = Math.min(fontSizes.length - 1, fontSizeIndex + 1);
+      renderChordSheet();
+    });
+
+    document.getElementById("btn-scroll-toggle").addEventListener("click", () => {
+      if (isScrolling) stopAutoScroll();
+      else startAutoScroll();
+    });
+    document.getElementById("btn-speed-down").addEventListener("click", () => {
+      scrollSpeed = Math.max(1, scrollSpeed - 1);
+      document.getElementById("speed-label").textContent = scrollSpeed;
+    });
+    document.getElementById("btn-speed-up").addEventListener("click", () => {
+      scrollSpeed = Math.min(10, scrollSpeed + 1);
+      document.getElementById("speed-label").textContent = scrollSpeed;
+    });
+
+    document.getElementById("btn-copy-backup").addEventListener("click", async () => {
+      const ta = document.getElementById("backup-textarea");
+      try {
+        await navigator.clipboard.writeText(ta.value);
+        alert("バックアップデータをコピーしました。");
+      } catch {
+        ta.select();
+        document.execCommand("copy");
+        alert("選択しました。コピーしてください。");
+      }
+    });
+
+    document.getElementById("btn-restore-backup").addEventListener("click", () => {
+      try {
+        const parsed = JSON.parse(document.getElementById("backup-textarea").value);
+        if (!Array.isArray(parsed)) throw new Error("invalid");
+        songs = parsed.map(s => ({
+          id: s.id || "song-" + Math.random().toString(36).slice(2, 8),
+          title: s.title || "無題",
+          artist: s.artist || "",
+          capo: normalizeCapo(s.capo),
+          memo: s.memo || "",
+          body: s.body || ""
+        }));
+        saveSongs();
+        closeBackupModal();
+        renderFilterChips();
+        renderSongList();
+        alert("復元しました。");
+      } catch {
+        alert("JSON形式が正しくありません。");
+      }
+    });
+
+    document.getElementById("btn-close-backup").addEventListener("click", closeBackupModal);
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && currentView === "play") {
+        requestWakeLock();
+      }
+    });
+
+    initTheme();
+    loadSongs();
+    renderFilterChips();
+    renderSongList();
+    renderHeaderActions();
+  </script>
+</body>
+</html>
