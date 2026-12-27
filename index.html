@@ -52,7 +52,7 @@
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
-      padding-bottom: 136px;
+      padding-bottom: 140px;
     }
 
     header {
@@ -299,7 +299,7 @@
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 12px 14px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
 
     .song-meta-top {
@@ -320,6 +320,54 @@
       padding-top: 8px;
       border-top: 1px dashed var(--border);
       white-space: pre-wrap;
+    }
+
+    .diagrams-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .diagrams-header span {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .chord-diagrams-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .chord-diagram-card {
+      flex: 0 0 auto;
+      width: 78px;
+      text-align: center;
+      padding: 6px 4px;
+      border-radius: 8px;
+      background: var(--surface-2);
+    }
+
+    .chord-diagram-name {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--chord);
+      margin-bottom: 2px;
+      font-family: ui-monospace, monospace;
+    }
+
+    .chord-diagram-svg {
+      width: 68px;
+      height: 54px;
+      display: block;
+      margin: 0 auto;
     }
 
     .chord-sheet {
@@ -374,6 +422,15 @@
       padding-right: 6px;
       white-space: nowrap;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .chord-sheet.inline-diagrams .chord .chord-diagram-svg {
+      width: 48px;
+      height: 38px;
+      margin-bottom: 1px;
     }
 
     .lyric {
@@ -607,6 +664,13 @@
         </div>
         <div class="song-meta-note" id="play-memo"></div>
       </div>
+
+      <div class="diagrams-header">
+        <span>コード図</span>
+        <button type="button" class="icon-btn" id="btn-toggle-inline-diagrams">歌詞の上にも表示: OFF</button>
+      </div>
+      <div id="chord-diagrams-bar" class="chord-diagrams-bar"></div>
+
       <div id="chord-sheet" class="chord-sheet size-md"></div>
     </section>
 
@@ -648,6 +712,7 @@
         <div class="helper-toolbar" id="chord-toolbar">
           <button type="button" data-insert="[]">[ ]</button>
           <button type="button" data-insert="[C]">C</button>
+          <button type="button" data-insert="[Cm]">Cm</button>
           <button type="button" data-insert="[G]">G</button>
           <button type="button" data-insert="[Am]">Am</button>
           <button type="button" data-insert="[F]">F</button>
@@ -746,15 +811,16 @@
     let currentSongId = null;
     let editingSongId = null;
     let transposeSemitones = 0;
-    let fontSizeIndex = 1; // 0: sm, 1: md, 2: lg
+    let fontSizeIndex = 1;
     const fontSizes = ["size-sm", "size-md", "size-lg"];
+    let showInlineDiagrams = false;
 
-    let listMode = "all"; // "all" | "artist" | "capo"
+    let listMode = "all";
     let activeFilter = "__ALL__";
     let openGroups = new Set();
 
     let isScrolling = false;
-    let scrollSpeed = 3; // 1..10
+    let scrollSpeed = 3;
     let scrollAccumulator = 0;
     let rafId = null;
     let wakeLock = null;
@@ -766,6 +832,28 @@
       "E": 4, "Fb": 4, "E#": 5, "F": 5, "F#": 6, "Gb": 6,
       "G": 7, "G#": 8, "Ab": 8, "A": 9, "A#": 10, "Bb": 10,
       "B": 11, "Cb": 11, "B#": 0
+    };
+
+    // [6弦, 5弦, 4弦, 3弦, 2弦, 1弦] (-1 = x, 0 = 開放)
+    const CHORD_SHAPES = {
+      "C":      { frets: [-1, 3, 2, 0, 1, 0], baseFret: 1 },
+      "Cm":     { frets: [-1, 1, 3, 3, 2, 1], baseFret: 3, barre: { fret: 1, fromString: 5, toString: 1 } },
+      "D":      { frets: [-1, -1, 0, 2, 3, 2], baseFret: 1 },
+      "Dm":     { frets: [-1, -1, 0, 2, 3, 1], baseFret: 1 },
+      "E":      { frets: [0, 2, 2, 1, 0, 0], baseFret: 1 },
+      "Em":     { frets: [0, 2, 2, 0, 0, 0], baseFret: 1 },
+      "F":      { frets: [1, 3, 3, 2, 1, 1], baseFret: 1, barre: { fret: 1, fromString: 6, toString: 1 } },
+      "Fmaj7":  { frets: [-1, -1, 3, 2, 1, 0], baseFret: 1 },
+      "G":      { frets: [3, 2, 0, 0, 0, 3], baseFret: 1 },
+      "G/B":    { frets: [-1, 2, 0, 0, 3, 3], baseFret: 1 },
+      "D/F#":   { frets: [2, -1, 0, 2, 3, 2], baseFret: 1 },
+      "A":      { frets: [-1, 0, 2, 2, 2, 0], baseFret: 1 },
+      "Am":     { frets: [-1, 0, 2, 2, 1, 0], baseFret: 1 },
+      "Am7":    { frets: [-1, 0, 2, 0, 1, 0], baseFret: 1 },
+      "Bm":     { frets: [-1, 1, 3, 3, 2, 1], baseFret: 2, barre: { fret: 1, fromString: 5, toString: 1 } },
+      "Dm7":    { frets: [-1, -1, 0, 2, 1, 1], baseFret: 1 },
+      "E7":     { frets: [0, 2, 0, 1, 0, 0], baseFret: 1 },
+      "Em7":    { frets: [0, 2, 0, 0, 0, 0], baseFret: 1 }
     };
 
     function normalizeCapo(val) {
@@ -837,6 +925,77 @@
       }).join("/");
     }
 
+    function getChordShape(chordName) {
+      const clean = chordName.split("/")[0].replace(/add\d+|sus\d+|maj\d+/g, "");
+      if (CHORD_SHAPES[chordName]) return CHORD_SHAPES[chordName];
+      if (CHORD_SHAPES[clean]) return CHORD_SHAPES[clean];
+      const rootMatch = clean.match(/^([A-G][#b]?)(m?)/);
+      if (!rootMatch) return null;
+      const root = rootMatch[1];
+      const isMinor = rootMatch[2] === "m";
+      const semitone = NOTE_TO_SEMITONE[root];
+      if (semitone === undefined) return null;
+      const baseShape = isMinor ? CHORD_SHAPES["Am"] : CHORD_SHAPES["A"];
+      const shift = ((semitone - 9) % 12 + 12) % 12;
+      if (shift === 0) return baseShape;
+      const frets = baseShape.frets.map(f => (f <= 0 ? f : f + shift));
+      const positive = frets.filter(f => f > 0);
+      const maxF = positive.length ? Math.max(...positive) : 1;
+      const baseFret = maxF > 4 ? Math.min(...positive) : 1;
+      return {
+        frets: frets.map(f => (f <= 0 ? f : f - baseFret + 1)),
+        baseFret,
+        barre: shift >= 1 ? { fret: 1, fromString: 5, toString: 1 } : null
+      };
+    }
+
+    function buildChordDiagramSVG(chordName) {
+      const shape = getChordShape(chordName);
+      const color = getComputedStyle(document.documentElement).getPropertyValue("--text").trim() || "#0f172a";
+      const accent = getComputedStyle(document.documentElement).getPropertyValue("--chord").trim() || "#dc2626";
+      const w = 120, h = 96;
+      const left = 18, top = 18, cols = 5, rows = 4;
+      const colW = (w - left - 10) / cols;
+      const rowH = (h - top - 16) / rows;
+
+      let svg = `<svg class="chord-diagram-svg" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">`;
+      for (let r = 0; r <= rows; r++) {
+        const y = top + r * rowH;
+        const sw = r === 0 && (!shape || shape.baseFret === 1) ? 3 : 1.2;
+        svg += `<line x1="${left}" y1="${y}" x2="${left + cols * colW}" y2="${y}" stroke="${color}" stroke-width="${sw}"/>`;
+      }
+      for (let c = 0; c <= cols; c++) {
+        const x = left + c * colW;
+        svg += `<line x1="${x}" y1="${top}" x2="${x}" y2="${top + rows * rowH}" stroke="${color}" stroke-width="1.2"/>`;
+      }
+      if (shape && shape.baseFret > 1) {
+        svg += `<text x="${left - 4}" y="${top + rowH * 0.8}" font-size="11" text-anchor="end" fill="${color}">${shape.baseFret}f</text>`;
+      }
+      if (shape) {
+        if (shape.barre) {
+          const x1 = left + (6 - shape.barre.fromString) * colW;
+          const x2 = left + (6 - shape.barre.toString) * colW;
+          const y = top + (shape.barre.fret - 0.5) * rowH;
+          svg += `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${accent}" stroke-width="9" stroke-linecap="round"/>`;
+        }
+        shape.frets.forEach((fret, idx) => {
+          const x = left + idx * colW;
+          if (fret === -1) {
+            svg += `<text x="${x}" y="${top - 5}" font-size="11" text-anchor="middle" fill="${accent}">×</text>`;
+          } else if (fret === 0) {
+            svg += `<circle cx="${x}" cy="${top - 8}" r="3.5" fill="none" stroke="${color}" stroke-width="1.4"/>`;
+          } else {
+            const y = top + (fret - 0.5) * rowH;
+            svg += `<circle cx="${x}" cy="${y}" r="4.8" fill="${accent}"/>`;
+          }
+        });
+      } else {
+        svg += `<text x="${w / 2}" y="${h / 2 + 4}" font-size="11" text-anchor="middle" fill="${color}">-</text>`;
+      }
+      svg += `</svg>`;
+      return svg;
+    }
+
     function parseLineToChunks(line) {
       const chunks = [];
       const regex = /\[([^\]]+)\]/g;
@@ -846,8 +1005,7 @@
 
       while ((match = regex.exec(line)) !== null) {
         if (match.index > lastIndex) {
-          const text = line.slice(lastIndex, match.index);
-          chunks.push({ chord: currentChord, lyric: text });
+          chunks.push({ chord: currentChord, lyric: line.slice(lastIndex, match.index) });
           currentChord = "";
         }
         currentChord = match[1].trim();
@@ -967,7 +1125,7 @@
       const filtered = getFilteredSongs();
 
       if (filtered.length === 0) {
-        listEl.innerHTML = `<div class="empty-state">該当する曲がありません。<br>右上の「＋追加」から登録してください。</div>`;
+        listEl.innerHTML = `<div class="empty-state">該当する曲がありません。<br>右上の「+ 追加」から登録してください。</div>`;
         return;
       }
 
@@ -1034,9 +1192,15 @@
       memoEl.textContent = song.memo || "";
       memoEl.style.display = song.memo ? "block" : "none";
 
+      const inlineBtn = document.getElementById("btn-toggle-inline-diagrams");
+      inlineBtn.textContent = `歌詞の上にも表示: ${showInlineDiagrams ? "ON" : "OFF"}`;
+
       const sheet = document.getElementById("chord-sheet");
-      sheet.className = `chord-sheet ${fontSizes[fontSizeIndex]}`;
+      sheet.className = `chord-sheet ${fontSizes[fontSizeIndex]}${showInlineDiagrams ? " inline-diagrams" : ""}`;
       sheet.innerHTML = "";
+
+      const usedChords = [];
+      const seenChords = new Set();
 
       const lines = (song.body || "").split("\n");
       lines.forEach(line => {
@@ -1064,7 +1228,18 @@
 
           const chordEl = document.createElement("span");
           chordEl.className = "chord";
-          chordEl.textContent = ch.chord ? transposeChord(ch.chord, transposeSemitones) : "";
+          if (ch.chord) {
+            const transposed = transposeChord(ch.chord, transposeSemitones);
+            if (!seenChords.has(transposed)) {
+              seenChords.add(transposed);
+              usedChords.push(transposed);
+            }
+            if (showInlineDiagrams) {
+              chordEl.innerHTML = `${buildChordDiagramSVG(transposed)}<span>${transposed}</span>`;
+            } else {
+              chordEl.textContent = transposed;
+            }
+          }
 
           const lyricEl = document.createElement("span");
           lyricEl.className = "lyric";
@@ -1075,6 +1250,19 @@
         });
         sheet.appendChild(row);
       });
+
+      const bar = document.getElementById("chord-diagrams-bar");
+      bar.innerHTML = "";
+      if (usedChords.length === 0) {
+        bar.innerHTML = `<span style="font-size:0.82rem;color:var(--text-muted);">コード未登録</span>`;
+      } else {
+        usedChords.forEach(chordName => {
+          const card = document.createElement("div");
+          card.className = "chord-diagram-card";
+          card.innerHTML = `<div class="chord-diagram-name">${chordName}</div>${buildChordDiagramSVG(chordName)}`;
+          bar.appendChild(card);
+        });
+      }
 
       const tLabel = document.getElementById("transpose-label");
       tLabel.textContent = transposeSemitones > 0 ? `+${transposeSemitones}` : `${transposeSemitones}`;
@@ -1089,7 +1277,7 @@
         themeBtn.className = "icon-btn";
         themeBtn.textContent = document.documentElement.getAttribute("data-theme") === "dark" ? "☀" : "🌙";
         themeBtn.title = "テーマ切替";
-        themeBtn.onclick = () => { toggleTheme(); renderHeaderActions(); };
+        themeBtn.onclick = () => { toggleTheme(); renderHeaderActions(); if (currentView === "play") renderChordSheet(); };
 
         const backupBtn = document.createElement("button");
         backupBtn.className = "icon-btn";
@@ -1274,6 +1462,11 @@
         renderFilterChips();
         renderSongList();
       });
+    });
+
+    document.getElementById("btn-toggle-inline-diagrams").addEventListener("click", () => {
+      showInlineDiagrams = !showInlineDiagrams;
+      renderChordSheet();
     });
 
     document.getElementById("btn-cancel-edit").addEventListener("click", () => {
