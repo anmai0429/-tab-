@@ -1465,26 +1465,14 @@
 
     function renderHeaderActions() {
       const actions = document.getElementById("header-actions");
+      if (!actions) return;
       actions.innerHTML = "";
 
-      if (currentView === "list") {
-        const themeBtn = document.createElement("button");
-        themeBtn.className = "icon-btn";
-        themeBtn.textContent = document.documentElement.getAttribute("data-theme") === "dark" ? "☀" : "🌙";
-        themeBtn.onclick = () => { toggleTheme(); renderHeaderActions(); if (currentView === "play") renderChordSheet(); };
+      const isPlayView =
+        currentView === "play" ||
+        document.getElementById("view-play")?.classList.contains("active");
 
-        const backupBtn = document.createElement("button");
-        backupBtn.className = "icon-btn";
-        backupBtn.textContent = "保存/復元";
-        backupBtn.onclick = openBackupModal;
-
-        const addBtn = document.createElement("button");
-        addBtn.className = "primary icon-btn";
-        addBtn.textContent = "+ 追加";
-        addBtn.onclick = () => openEditView(null);
-
-        actions.append(themeBtn, backupBtn, addBtn);
-     } else if (currentView === "play") {
+      if (isPlayView) {
         const targetId = currentSongId || (songs[0] && songs[0].id) || null;
 
         const backBtn = document.createElement("button");
@@ -1506,13 +1494,39 @@
         delBtn.onclick = deleteCurrentSong;
 
         actions.append(backBtn, editBtn, delBtn);
-      } else if (currentView === "edit") {
+        return;
+      }
+
+      if (currentView === "edit") {
         const backBtn = document.createElement("button");
         backBtn.className = "icon-btn";
         backBtn.textContent = "戻る";
         backBtn.onclick = () => switchView(editingSongId ? "play" : "list");
         actions.appendChild(backBtn);
+        return;
       }
+
+      const themeBtn = document.createElement("button");
+      themeBtn.className = "icon-btn";
+      themeBtn.textContent = document.documentElement.getAttribute("data-theme") === "dark" ? "☀" : "🌙";
+      themeBtn.title = "テーマ切替";
+      themeBtn.onclick = () => {
+        toggleTheme();
+        renderHeaderActions();
+        if (currentView === "play") renderChordSheet();
+      };
+
+      const backupBtn = document.createElement("button");
+      backupBtn.className = "icon-btn";
+      backupBtn.textContent = "保存/復元";
+      backupBtn.onclick = openBackupModal;
+
+      const addBtn = document.createElement("button");
+      addBtn.className = "primary icon-btn";
+      addBtn.textContent = "+ 追加";
+      addBtn.onclick = () => openEditView(null);
+
+      actions.append(themeBtn, backupBtn, addBtn);
     }
 
     function switchView(viewName) {
